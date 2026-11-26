@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poker Chip Ledger</title>
+<style>
+body{font:16px system-ui,sans-serif;max-width:640px;margin:1rem auto;padding:0 1rem}
+table{width:100%;border-collapse:collapse}td,th{padding:.3rem;text-align:left}
+input{width:100%;box-sizing:border-box;padding:.4rem;font-size:1rem}
+button{padding:.5rem .9rem;font-size:1rem;margin:.3rem .3rem .3rem 0}
+.bad{color:#b00020}.ok{color:#0a6b2d}
+</style></head><body>
+<h1>Poker Chip Ledger</h1>
+<p>No chips needed. Enter each player's buy-in and what they cash out with. It tells you who pays whom.</p>
+<table id="t"><thead><tr><th>Player</th><th>Buy-in</th><th>Cash-out</th><th></th></tr></thead><tbody></tbody></table>
+<button id="add">Add player</button><button id="calc">Settle up</button><button id="reset">Clear</button>
+<div id="out"></div>
+<script src="settle.js"></script>
+<script>
+const body = document.querySelector("#t tbody"), out = document.getElementById("out");
+function row(p) {
+  p = p || {};
+  const tr = document.createElement("tr");
+  tr.innerHTML = '<td><input class="n" placeholder="Name"></td><td><input class="b" type="number" min="0" step="0.01"></td><td><input class="c" type="number" min="0" step="0.01"></td><td><button class="x">x</button></td>';
+  tr.querySelector(".n").value = p.name || ""; tr.querySelector(".b").value = p.buyIn ?? ""; tr.querySelector(".c").value = p.cashOut ?? "";
+  tr.querySelector(".x").onclick = () => { tr.remove(); save(); };
+  tr.oninput = save; body.appendChild(tr);
+}
+function read() {
+  return [...body.rows].map((r) => ({ name: r.querySelector(".n").value.trim() || "Player", buyIn: +r.querySelector(".b").value || 0, cashOut: +r.querySelector(".c").value || 0 }));
+}
+function save() { localStorage.setItem("pcl", JSON.stringify(read())); }
+function esc(s) { return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+document.getElementById("add").onclick = () => row();
+document.getElementById("reset").onclick = () => { body.innerHTML = ""; localStorage.removeItem("pcl"); out.innerHTML = ""; row(); row(); };
+document.getElementById("calc").onclick = () => {
+  const r = settle(read());
+  let h = "<h2>Result</h2><ul>" + r.net.map((p) => "<li>" + esc(p.name) + ": " + (p.net >= 0 ? "+" : "") + p.net.toFixed(2) + "</li>").join("") + "</ul>";
+  if (r.mismatch !== 0) h += '<p class="bad">Cash-outs are off by ' + r.mismatch.toFixed(2) + " versus buy-ins. Recount before settling.</p>";
+  else h += r.payments.length ? "<h2>Payments</h2><ul>" + r.payments.map((x) => "<li>" + esc(x.from) + " pays " + esc(x.to) + " " + x.amount.toFixed(2) + "</li>").join("") + "</ul>" : '<p class="ok">Everyone is even.</p>';
+  out.innerHTML = h;
+};
+const saved = JSON.parse(localStorage.getItem("pcl") || "[]");
+(saved.length ? saved : [{}, {}]).forEach(row);
+</script></body></html>
